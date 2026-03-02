@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NovaStore Pro</title>
+
+<style>
+:root{
+--primary:#ff6b00;
+--dark:#111;
+--light:#ffffff;
+--bg:#f4f6f9;
+}
+
+body.dark{
+--bg:#121212;
+--light:#1e1e1e;
+--dark:#fff;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;font-family:Segoe UI}
+body{background:var(--bg);color:var(--dark);transition:.3s}
+
+header{
+display:flex;justify-content:space-between;
+padding:20px 50px;background:var(--dark);
+color:white;align-items:center
+}
+header h1{cursor:pointer}
+nav a{margin-left:20px;cursor:pointer}
+
+.container{padding:40px}
+
+.hero{
+text-align:center;padding:60px;
+background:linear-gradient(135deg,#111,#333);
+color:white
+}
+.hero h2{font-size:40px;margin-bottom:10px}
+
+.filters{
+display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap
+}
+input,select{
+padding:10px;border-radius:6px;border:1px solid #ccc
+}
+
+.products{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+gap:25px
+}
+.product{
+background:var(--light);
+padding:20px;border-radius:12px;
+box-shadow:0 10px 25px rgba(0,0,0,.1);
+transition:.3s;cursor:pointer
+}
+.product:hover{transform:translateY(-5px)}
+.product img{
+width:100%;height:200px;object-fit:cover;
+border-radius:10px;margin-bottom:10px
+}
+
+.btn{
+background:var(--primary);
+color:white;border:none;padding:10px;
+border-radius:6px;cursor:pointer;
+transition:.3s
+}
+.btn:hover{opacity:.8}
+
+.cart{
+position:fixed;right:-400px;top:0;width:350px;
+height:100%;background:var(--light);
+box-shadow:-5px 0 20px rgba(0,0,0,.2);
+padding:20px;transition:.4s;overflow:auto
+}
+.cart.active{right:0}
+.cart-item{
+display:flex;justify-content:space-between;
+margin-bottom:10px
+}
+
+.page{display:none}
+.active-page{display:block}
+
+.modal{
+position:fixed;top:0;left:0;width:100%;
+height:100%;background:rgba(0,0,0,.6);
+display:none;justify-content:center;align-items:center
+}
+.modal.active{display:flex}
+.modal-content{
+background:white;padding:25px;
+border-radius:10px;width:300px
+}
+
+footer{
+text-align:center;padding:20px;
+background:var(--dark);color:white;margin-top:50px
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1 onclick="showPage('home')">NovaStore Pro</h1>
+<nav>
+<a onclick="showPage('home')">Home</a>
+<a onclick="showPage('admin')">Admin</a>
+<a onclick="toggleDark()">🌙</a>
+<a onclick="openLogin()">Login</a>
+<a onclick="toggleCart()">Cart (<span id="cartCount">0</span>)</a>
+</nav>
+</header>
+
+<!-- HOME -->
+<div id="home" class="page active-page">
+<section class="hero">
+<h2>Premium Digital Experience</h2>
+<p>Modern eCommerce Frontend</p>
+</section>
+
+<div class="container">
+<div class="filters">
+<input type="text" id="search" placeholder="Search...">
+<select id="category">
+<option value="all">All</option>
+<option value="tech">Tech</option>
+<option value="fashion">Fashion</option>
+</select>
+</div>
+<div class="products" id="products"></div>
+</div>
+</div>
+
+<!-- PRODUCT DETAILS -->
+<div id="details" class="page container"></div>
+
+<!-- CHECKOUT -->
+<div id="checkout" class="page container"></div>
+
+<!-- SUCCESS -->
+<div id="success" class="page container" style="text-align:center">
+<h2>🎉 Order Successful!</h2>
+<p>Thank you for shopping.</p>
+<button class="btn" onclick="showPage('home')">Back Home</button>
+</div>
+
+<!-- ADMIN -->
+<div id="admin" class="page container">
+<h2>Add Product</h2>
+<input id="pname" placeholder="Product name"><br><br>
+<input id="pprice" type="number" placeholder="Price"><br><br>
+<select id="pcat">
+<option value="tech">Tech</option>
+<option value="fashion">Fashion</option>
+</select><br><br>
+<button class="btn" onclick="addProduct()">Add Product</button>
+</div>
+
+<!-- CART -->
+<div class="cart" id="cartPanel">
+<h3>Your Cart</h3>
+<div id="cartItems"></div>
+<h4>Total: $<span id="total"></span></h4>
+<button class="btn" onclick="goCheckout()">Checkout</button>
+</div>
+
+<!-- LOGIN -->
+<div class="modal" id="loginModal">
+<div class="modal-content">
+<h3>Login</h3>
+<input id="email" type="email" placeholder="Email"><br><br>
+<input id="pass" type="password" placeholder="Password"><br><br>
+<button class="btn" onclick="login()">Login</button>
+</div>
+</div>
+
+<footer>© 2026 NovaStore Pro</footer>
+
+<script>
+let products=JSON.parse(localStorage.getItem("products"))||[
+{id:1,name:"Headphones",price:99,category:"tech",img:"https://picsum.photos/300?1"},
+{id:2,name:"Smart Watch",price:149,category:"tech",img:"https://picsum.photos/300?2"},
+{id:3,name:"Sneakers",price:120,category:"fashion",img:"https://picsum.photos/300?3"}
+];
+
+let cart=JSON.parse(localStorage.getItem("cart"))||[];
+
+function save(){
+localStorage.setItem("cart",JSON.stringify(cart));
+localStorage.setItem("products",JSON.stringify(products));
+updateCart();
+renderProducts();
+}
+
+function renderProducts(){
+let s=document.getElementById("search").value.toLowerCase();
+let c=document.getElementById("category").value;
+let html="";
+products.filter(p=>{
+return (p.name.toLowerCase().includes(s)) &&
+(c==="all"||p.category===c);
+}).forEach(p=>{
+html+=`
+<div class="product" onclick="showDetails(${p.id})">
+<img src="${p.img}">
+<h3>${p.name}</h3>
+<p>$${p.price}</p>
+</div>`;
+});
+document.getElementById("products").innerHTML=html;
+}
+
+function showDetails(id){
+let p=products.find(x=>x.id===id);
+showPage("details");
+document.getElementById("details").innerHTML=`
+<h2>${p.name}</h2>
+<img src="${p.img}" style="width:300px"><br><br>
+<p>Premium quality product.</p>
+<h3>$${p.price}</h3>
+<button class="btn" onclick="addToCart(${p.id})">Add to Cart</button>
+`;
+}
+
+function addToCart(id){
+let item=cart.find(p=>p.id===id);
+if(item)item.qty++;
+else cart.push({...products.find(p=>p.id===id),qty:1});
+save();
+}
+
+function updateCart(){
+let html="",total=0,count=0;
+cart.forEach(p=>{
+total+=p.price*p.qty;
+count+=p.qty;
+html+=`<div class="cart-item">
+<span>${p.name} x${p.qty}</span>
+<button onclick="remove(${p.id})">X</button>
+</div>`;
+});
+document.getElementById("cartItems").innerHTML=html;
+document.getElementById("total").innerText=total;
+document.getElementById("cartCount").innerText=count;
+}
+
+function remove(id){
+cart=cart.filter(p=>p.id!==id);
+save();
+}
+
+function toggleCart(){
+document.getElementById("cartPanel").classList.toggle("active");
+}
+
+function goCheckout(){
+showPage("checkout");
+let html="<h2>Checkout</h2>";
+cart.forEach(p=>{
+html+=`<p>${p.name} x${p.qty} - $${p.price*p.qty}</p>`;
+});
+html+=`
+<h3>Total: $${document.getElementById("total").innerText}</h3>
+<h4>Payment</h4>
+<input placeholder="Card Number"><br><br>
+<input placeholder="MM/YY"><br><br>
+<input placeholder="CVC"><br><br>
+<button class="btn" onclick="placeOrder()">Pay Now</button>
+`;
+document.getElementById("checkout").innerHTML=html;
+}
+
+function placeOrder(){
+cart=[];
+save();
+showPage("success");
+}
+
+function showPage(id){
+document.querySelectorAll(".page").forEach(p=>p.classList.remove("active-page"));
+document.getElementById(id).classList.add("active-page");
+}
+
+function toggleDark(){
+document.body.classList.toggle("dark");
+}
+
+function openLogin(){
+document.getElementById("loginModal").classList.add("active");
+}
+function login(){
+let email=document.getElementById("email").value;
+let pass=document.getElementById("pass").value;
+if(email && pass){
+alert("Login successful (frontend only)");
+document.getElementById("loginModal").classList.remove("active");
+}else alert("Fill all fields");
+}
+
+function addProduct(){
+let name=document.getElementById("pname").value;
+let price=document.getElementById("pprice").value;
+let cat=document.getElementById("pcat").value;
+if(name && price){
+products.push({
+id:Date.now(),
+name,
+price:Number(price),
+category:cat,
+img:"https://picsum.photos/300?random="+Date.now()
+});
+save();
+alert("Product Added");
+}
+}
+
+document.getElementById("search").addEventListener("input",renderProducts);
+document.getElementById("category").addEventListener("change",renderProducts);
+
+renderProducts();
+updateCart();
+</script>
+
+</body>
+</html>
